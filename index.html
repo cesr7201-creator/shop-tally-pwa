@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+  <title>轻记 · 离线点单记账</title>
+  <meta name="description" content="简洁干净的离线点单与销量记录应用，支持 iPhone 与安卓添加到主屏幕离线使用并导出表格。" />
+
+  <!-- PWA & Theme -->
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <meta name="theme-color" content="#F6F4EF" />
+
+  <!-- iOS Standalone Web App -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="轻记" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- ================= HOME VIEW ================= -->
+    <section id="view-home" class="view view-active" aria-label="记账主页">
+      <header class="top-bar">
+        <div class="today-meta">
+          <div id="home-date-label" class="date-caption">今天</div>
+          <div id="home-summary-line" class="summary-headline">今日 0 份</div>
+        </div>
+        <nav class="top-actions" aria-label="功能导航">
+          <button id="btn-open-records" class="pill-btn" type="button">明细</button>
+          <button id="btn-open-settings" class="pill-btn" type="button">价格</button>
+        </nav>
+      </header>
+
+      <main class="home-main">
+        <div id="product-grid" class="product-grid" role="list"></div>
+      </main>
+
+      <footer class="home-footer">
+        <div id="home-hint" class="home-hint">轻点记 1 份 · 长按可快捷选数量</div>
+        <div id="undo-bar" class="undo-bar hidden" role="status" aria-live="polite">
+          <span id="undo-text" class="undo-text"></span>
+          <button id="btn-undo" class="undo-btn" type="button">撤销</button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- ================= RECORDS & EXPORT VIEW ================= -->
+    <section id="view-records" class="view view-sheet" aria-label="销售明细与导出" hidden>
+      <header class="sheet-header">
+        <button class="back-btn" data-back type="button" aria-label="返回主页">
+          <span class="back-arrow" aria-hidden="true">‹</span> 返回
+        </button>
+        <h1 class="sheet-title">明细与导出</h1>
+        <span class="header-spacer"></span>
+      </header>
+
+      <div class="sheet-body">
+        <div class="filter-bar">
+          <div class="segment-group" role="tablist" aria-label="日期筛选">
+            <button class="seg-btn active" data-filter="today" type="button">今天</button>
+            <button class="seg-btn" data-filter="yesterday" type="button">昨天</button>
+            <button class="seg-btn" data-filter="all" type="button">全部</button>
+          </div>
+          <label class="date-picker-wrap" aria-label="选择指定日期">
+            <input id="records-date-input" class="date-input" type="date" />
+          </label>
+        </div>
+
+        <div class="summary-card">
+          <div class="summary-stats">
+            <div class="stat-block">
+              <div class="stat-label">总销量</div>
+              <div id="records-total-qty" class="stat-value">0 份</div>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-block">
+              <div class="stat-label">合计金额</div>
+              <div id="records-total-amount" class="stat-value accent">—</div>
+            </div>
+          </div>
+          <div id="records-unpriced-note" class="unpriced-note hidden"></div>
+
+          <div class="export-actions">
+            <button id="btn-export-csv" class="primary-btn" type="button">导出表格 (CSV)</button>
+            <button id="btn-copy-text" class="secondary-btn" type="button">复制文本汇总</button>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-heading">按商品汇总</div>
+          <div id="records-breakdown" class="card-list"></div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-heading-row">
+            <span class="section-heading">逐笔记录</span>
+            <button id="btn-clear-day" class="text-danger-btn hidden" type="button">清空当日</button>
+          </div>
+          <div id="records-timeline" class="card-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= SETTINGS / PRICES VIEW ================= -->
+    <section id="view-settings" class="view view-sheet" aria-label="商品与价格设置" hidden>
+      <header class="sheet-header">
+        <button class="back-btn" data-back type="button" aria-label="返回主页">
+          <span class="back-arrow" aria-hidden="true">‹</span> 返回
+        </button>
+        <h1 class="sheet-title">商品与价格</h1>
+        <button id="btn-add-product" class="header-action-btn" type="button">+ 新增</button>
+      </header>
+
+      <div class="sheet-body">
+        <div id="backfill-banner" class="backfill-banner hidden">
+          <div id="backfill-text" class="backfill-text"></div>
+          <button id="btn-backfill" class="backfill-btn" type="button">一键补填</button>
+        </div>
+
+        <div class="section-block">
+          <div class="section-heading">单价设置（输入即自动保存，留空表示暂不设价）</div>
+          <div id="settings-product-list" class="card-list"></div>
+        </div>
+
+        <div id="archived-section" class="section-block hidden">
+          <div class="section-heading">已隐藏商品</div>
+          <div id="archived-product-list" class="card-list"></div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-heading">离线数据安全</div>
+          <div class="utility-card">
+            <div class="utility-row">
+              <div>
+                <div class="utility-title">数据备份与恢复</div>
+                <div class="utility-desc">全部数据保存在本机，换手机前可导出备份文件</div>
+              </div>
+            </div>
+            <div class="utility-btns">
+              <button id="btn-backup-export" class="secondary-btn" type="button">导出备份</button>
+              <button id="btn-backup-import" class="secondary-btn" type="button">恢复备份</button>
+              <input id="input-backup-file" type="file" accept="application/json,.json" hidden />
+            </div>
+          </div>
+        </div>
+
+        <details class="install-guide">
+          <summary>如何添加到手机桌面（完全离线使用）</summary>
+          <div class="install-guide-body">
+            <p><strong>iPhone（Safari 浏览器）：</strong></p>
+            <ol>
+              <li>用 Safari 打开本页面</li>
+              <li>点击底部中间的「分享」图标</li>
+              <li>向上滑动选择「添加到主屏幕」，点「添加」即可</li>
+            </ol>
+            <p><strong>安卓手机（Chrome / Edge / 系统浏览器）：</strong></p>
+            <ol>
+              <li>点击右上角菜单「⋮」</li>
+              <li>选择「添加到主屏幕」或「安装应用」</li>
+            </ol>
+            <p class="guide-tip">添加到桌面后即可全屏打开，无网络、飞行模式下照常记录与导出。</p>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ================= QUICK QUANTITY POPOVER (LONG PRESS) ================= -->
+    <div id="quick-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="quick-modal-title">
+      <div class="modal-card quick-card">
+        <div class="quick-header">
+          <div>
+            <div id="quick-modal-title" class="modal-title"></div>
+            <div id="quick-modal-sub" class="quick-sub"></div>
+          </div>
+          <button id="btn-close-quick" class="icon-close-btn" type="button" aria-label="关闭">×</button>
+        </div>
+        <div class="quick-actions">
+          <button class="quick-qty-btn" data-quick-qty="2" type="button">+2</button>
+          <button class="quick-qty-btn" data-quick-qty="3" type="button">+3</button>
+          <button class="quick-qty-btn" data-quick-qty="5" type="button">+5</button>
+          <button id="btn-quick-minus" class="quick-qty-btn minus" data-quick-qty="-1" type="button">-1</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= PRODUCT EDIT / ADD MODAL ================= -->
+    <div id="product-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
+      <form id="product-form" class="modal-card">
+        <div class="quick-header">
+          <div id="product-modal-title" class="modal-title">新增商品</div>
+          <button id="btn-close-product-modal" class="icon-close-btn" type="button" aria-label="关闭">×</button>
+        </div>
+
+        <div class="form-field">
+          <label for="field-name">商品名称</label>
+          <input id="field-name" type="text" maxlength="24" placeholder="例如：抹茶司康" required />
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-field">
+            <label for="field-spec">规格（选填）</label>
+            <input id="field-spec" type="text" maxlength="12" placeholder="例如：大份 / 36元" />
+          </div>
+          <div class="form-field">
+            <label for="field-price">单价（选填）</label>
+            <input id="field-price" type="number" inputmode="decimal" step="0.01" min="0" placeholder="可后期再填" />
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label>分组色标</label>
+          <div class="tone-picker" role="radiogroup" aria-label="分组色标">
+            <button type="button" class="tone-choice" data-tone="wrap"><span class="dot tone-wrap"></span>卷饼</button>
+            <button type="button" class="tone-choice" data-tone="ice"><span class="dot tone-ice"></span>冰品</button>
+            <button type="button" class="tone-choice" data-tone="bread"><span class="dot tone-bread"></span>烘焙</button>
+            <button type="button" class="tone-choice" data-tone="other"><span class="dot tone-other"></span>其他</button>
+          </div>
+        </div>
+
+        <div class="modal-footer-btns">
+          <button id="btn-delete-product" class="danger-outline-btn hidden" type="button">隐藏/删除</button>
+          <button class="primary-btn" type="submit">保存</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- ================= TOAST ================= -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
