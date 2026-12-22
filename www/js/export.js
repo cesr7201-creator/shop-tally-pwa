@@ -110,10 +110,25 @@ export function buildTextSummary(records, titleLabel, products = []) {
 }
 
 /**
- * Share file via native iOS/Android Share Sheet when supported, else trigger browser download.
+ * Share file via native Android bridge (when running in APK), native Web Share API
+ * (iOS / Android browser), or standard anchor download fallback.
  * @returns {Promise<'shared' | 'downloaded' | 'cancelled'>}
  */
 export async function shareOrDownloadFile(content, filename, mimeType = 'text/csv;charset=utf-8') {
+  if (
+    typeof window !== 'undefined' &&
+    window.AndroidBridge &&
+    typeof window.AndroidBridge.exportFile === 'function'
+  ) {
+    try {
+      const res = window.AndroidBridge.exportFile(filename, mimeType, content);
+      if (res === 'shared') return 'shared';
+      if (res === 'saved') return 'downloaded';
+    } catch {
+      // Fall through to browser download
+    }
+  }
+
   const blob = new Blob([content], { type: mimeType });
 
   // Prefer native Web Share API with files on mobile (great for iOS PWA -> Save to Files / WeChat)
