@@ -753,6 +753,23 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+// Allow native Android Back button to close modals / sheets before exiting app
+window.__qingjiHandleBack = () => {
+  if (!quickModal.classList.contains('hidden')) {
+    closeQuickModal();
+    return true;
+  }
+  if (!productModal.classList.contains('hidden')) {
+    closeProductModal();
+    return true;
+  }
+  if (activeView !== 'home') {
+    openView('home');
+    return true;
+  }
+  return false;
+};
+
 // ================= SERVICE WORKER & PERSISTENT STORAGE =================
 
 async function initApp() {
@@ -772,7 +789,10 @@ async function initApp() {
     }
   }
 
-  if ('serviceWorker' in navigator) {
+  const isLocalNativeApk =
+    typeof window !== 'undefined' && window.location && window.location.hostname === 'qingji.local';
+
+  if (!isLocalNativeApk && 'serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch(() => {
         // SW requires HTTPS or localhost; app still works via localStorage
